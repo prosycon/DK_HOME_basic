@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DK Home</title><style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f2f2f2;color:#222}
+header{background:#111;color:#fff;padding:14px 12px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10}
+header h1{margin:0;font-size:22px;letter-spacing:1px}header .icons{display:flex;gap:8px}
+button{cursor:pointer;border:0;border-radius:10px}
+.icon{width:44px;height:44px;font-size:20px;background:#2a2a2a;color:#fff}
+.allrow{padding:12px 12px 0;display:flex;gap:12px}
+.allbtn{flex:1;padding:14px;font-size:17px;font-weight:bold;color:#fff}
+.allon{background:#1faa4a}.alloff{background:#d32f2f}
+.grid{padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{background:#fff;border-radius:14px;padding:12px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.card b{font-size:16px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.switch{margin-top:12px;width:100%;height:48px;font-size:18px;font-weight:bold;border-radius:24px;background:#e0e0e0;color:#555}
+.switch.on{background:#1faa4a;color:#fff}.switch.off{background:#e0e0e0;color:#555}
+.page{display:none;padding:14px}.page.active{display:block}
+.box{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.box h3{margin:0 0 10px;font-size:16px}
+input{width:100%;padding:11px;margin:6px 0 12px;border:1px solid #ccc;border-radius:8px;font-size:16px;background:#fff}
+label{font-weight:bold;font-size:14px;display:block;margin-top:4px}
+.primary{background:#111;color:#fff;padding:13px 16px;font-size:16px;width:100%}
+.secondary{background:#eee;padding:11px 14px;font-size:15px;width:100%}
+.micListening{background:#d32f2f!important;color:#fff!important}
+.note{background:#fff3cd;padding:10px;border-radius:8px;font-size:14px}
+h2{margin:6px 0 14px}
+.topbar{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.back{font-size:22px;background:#fff;width:44px;height:44px;border-radius:10px}
+.editrow{border-top:1px solid #eee;padding:12px 0 2px}
+.editrow:first-child{border-top:0}
+</style></head>
+<body>
+<header><h1>DK Home</h1><div class="icons">
+<button class="icon" id="micBtn" title="Voice">🎤</button>
+<button class="icon" id="settingsBtn" title="Settings">⚙️</button>
+</div></header>
+
+<!-- MAIN -->
+<div id="page-main" class="page active">
+<div class="allrow"><button class="allbtn allon" onclick="allOn()">ALL ON</button><button class="allbtn alloff" onclick="allOff()">ALL OFF</button></div>
+<div class="grid" id="grid"></div>
+<div style="padding:0 12px 16px"><div class="note" id="voiceStatus">Voice: Tap mic and say e.g. “Relay 1 on”, “Bagha on”, “All off”</div></div></div>
+
+<!-- SETTINGS MENU -->
+<div id="page-settings" class="page">
+<h2>Settings</h2>
+<div class="box"><button class="primary" onclick="showPage('page-service-cust')">Customer Settings</button><br><br><button class="primary" onclick="showPage('page-service-eng')">Service Engineer</button></div>
+<button class="secondary" onclick="showPage('page-main')">← Back to Home</button>
+</div>
+
+<!-- CUSTOMER -->
+<div id="page-service-cust" class="page">
+<div class="topbar"><button class="back" onclick="showPage('page-settings')">←</button><h2 style="margin:0">Customer Settings</h2></div>
+<div class="box">
+<label>Customer Password</label><input type="password" id="custPass" placeholder="Default: 1234" autocomplete="off">
+<button class="primary" onclick="unlock('cust')">Unlock</button>
+</div>
+<div id="custArea" style="display:none">
+<div class="box">
+<label>WiFi IP base</label><input id="ipBase" value="192.168.1">
+<label>Home Name</label><input id="homeName" placeholder="DK Home">
+<button class="primary" onclick="saveCust()">Save Customer Settings</button>
+</div></div>
+<button class="secondary" onclick="showPage('page-settings')">← Back</button>
+</div>
+
+<!-- SERVICE -->
+<div id="page-service-eng" class="page">
+<div class="topbar"><button class="back" onclick="showPage('page-settings')">←</button><h2 style="margin:0">Service Engineer</h2></div>
+<div class="box">
+<label>Service Password</label><input type="password" id="engPass" placeholder="Default: 1234" autocomplete="off">
+<button class="primary" onclick="unlock('eng')">Unlock</button>
+</div>
+<div id="engArea" style="display:none">
+<div class="box"><h3>Relay Names & IPs</h3><div id="relayEdit"></div></div>
+<div class="box"><h3>Passwords</h3>
+<label>New Customer Password</label><input id="newCustPass" placeholder="Leave blank to keep old" autocomplete="off">
+<label>New Service Password</label><input id="newEngPass" placeholder="Leave blank to keep old" autocomplete="off">
+</div>
+<button class="primary" onclick="saveEng()">Save All Service Settings</button><br><br>
+</div>
+<button class="secondary" onclick="showPage('page-settings')">← Back</button>
+</div>
+
+<script>
+let relays = JSON.parse(localStorage.getItem('dk_relays')||'null') || Array.from({length:10},(_,i)=>({name:('Relay '+(i+1)),ip:'192.168.1.'+(101+i),gpio:5,state:0}));
+if(relays[0] && relays[0].name==='Bagha'){relays[0].name='Relay 1';}
+let passwords = JSON.parse(localStorage.getItem('dk_pass')||'{"cust":"1234","eng":"1234"}');
+let ipBase = localStorage.getItem('dk_ipbase')||'192.168.1';
+let homeName = localStorage.getItem('dk_home')||'DK Home';
+document.getElementById('ipBase').value=ipBase;
+document.getElementById('homeName').value=homeName;
+document.querySelector('header h1').textContent=homeName;
+function save(){localStorage.setItem('dk_relays',JSON.stringify(relays));localStorage.setItem('dk_pass',JSON.stringify(passwords));localStorage.setItem('dk_ipbase',ipBase);localStorage.setItem('dk_home',homeName);}
+function showPage(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(id).classList.add('active');window.scrollTo(0,0);}
+document.getElementById('settingsBtn').onclick=()=>showPage('page-settings');
+function render(){
+ let g=document.getElementById('grid');g.innerHTML='';
+ relays.forEach((r,i)=>{
+  let d=document.createElement('div');d.className='card';
+  let b=document.createElement('b');b.textContent=r.name;d.appendChild(b);
+  let sw=document.createElement('button');sw.className='switch '+(r.state?'on':'off');sw.textContent=r.state?'ON':'OFF';sw.onclick=()=>toggle(i);d.appendChild(sw);
+  g.appendChild(d);
+ });
+ buildEdit();
+}
+function buildEdit(){
+ let h=document.getElementById('relayEdit');h.innerHTML='';
+ relays.forEach((r,i)=>{
+  let row=document.createElement('div');row.className='editrow';
+  let t=document.createElement('b');t.textContent='Relay '+(i+1);row.appendChild(t);
+  let l1=document.createElement('label');l1.textContent='Name';row.appendChild(l1);
+  let n=document.createElement('input');n.id='rn'+i;n.value=r.name;row.appendChild(n);
+  let l2=document.createElement('label');l2.textContent='IP';row.appendChild(l2);
+  let ip=document.createElement('input');ip.id='ri'+i;ip.value=r.ip;ip.inputMode='decimal';row.appendChild(ip);
+  h.appendChild(row);
+ });
+}
+function setRelay(i,state){
+ relays[i].state=state?1:0;let r=relays[i];
+ fetch('http://'+r.ip+'/relay?state='+r.state+'&gpio='+r.gpio,{mode:'no-cors'}).catch(()=>{});
+ try{if(window.Android&&window.Android.setRelay) window.Android.setRelay(i,r.state);}catch(e){}
+}
+function toggle(i){setRelay(i,relays[i].state?0:1);save();render();}
+function allOn(){relays.forEach((r,i)=>setRelay(i,1));save();render();}
+function allOff(){relays.forEach((r,i)=>setRelay(i,0));save();render();}
+function unlock(which){
+ if(which=='cust'){
+  if(document.getElementById('custPass').value===passwords.cust){document.getElementById('custArea').style.display='block';document.getElementById('custPass').value='';}
+  else alert('Wrong customer password');
+ } else {
+  if(document.getElementById('engPass').value===passwords.eng){document.getElementById('engArea').style.display='block';document.getElementById('engPass').value='';}
+  else alert('Wrong service password');
+ }
+}
+function saveCust(){ipBase=document.getElementById('ipBase').value.trim()||ipBase;homeName=document.getElementById('homeName').value.trim()||homeName;document.querySelector('header h1').textContent=homeName;save();alert('Customer settings saved');showPage('page-main');}
+function saveEng(){
+ relays.forEach((r,i)=>{r.name=document.getElementById('rn'+i).value.trim()||r.name;r.ip=document.getElementById('ri'+i).value.trim()||r.ip;});
+ let nc=document.getElementById('newCustPass').value.trim();let ne=document.getElementById('newEngPass').value.trim();
+ if(nc) passwords.cust=nc; if(ne) passwords.eng=ne;
+ document.getElementById('newCustPass').value='';document.getElementById('newEngPass').value='';
+ save();render();alert('Service settings saved');showPage('page-main');
+}
+let rec=null;
+document.getElementById('micBtn').onclick=()=>{
+ let SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){alert('Voice not supported in this WebView. Use Android Speech in MainActivity.');return;}
+ if(rec){rec.stop();return;}
+ rec=new SR();rec.lang='en-IN';rec.continuous=false;
+ rec.onstart=()=>{document.getElementById('micBtn').classList.add('micListening');document.getElementById('voiceStatus').textContent='Listening... say Relay 1 on / Bagha off / All off';};
+ rec.onend=()=>{document.getElementById('micBtn').classList.remove('micListening');rec=null;};
+ rec.onresult=(e)=>{let txt=e.results[0][0].transcript.toLowerCase();document.getElementById('voiceStatus').textContent='Heard: '+txt;handleVoice(txt);};
+ rec.onerror=()=>{document.getElementById('micBtn').classList.remove('micListening');rec=null;};
+ rec.start();
+};
+function handleVoice(txt){
+ let turnOn = txt.includes(' on')||txt.includes('start')||txt.includes('on karo');
+ let turnOff = txt.includes(' off')||txt.includes('stop')||txt.includes('band');
+ if(txt.includes('all')){if(turnOn) allOn(); if(turnOff) allOff(); return;}
+ if(txt.includes('bagha')){if(turnOn&&!relays[0].state)toggle(0); if(turnOff&&relays[0].state)toggle(0);return;}
+ let m=txt.match(/relay\s*(\d+)|(\d+)/); if(m){let n=parseInt(m[1]||m[2]); if(n>=1&&n<=10){let i=n-1; if(turnOn&&!relays[i].state)toggle(i); if(turnOff&&relays[i].state)toggle(i);}}
+}
+save();render();
+</script></body></html>
